@@ -1,0 +1,347 @@
+{
+  "name": "Customer Agent AI",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "64155ea0-b5d9-41b5-b0d2-9e4cd32d4ac8",
+      "name": "Load FAQ into Vector Store",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "hqSjjVbvK6JGcTaN",
+          "cachedResultName": "TechStore_FAQ"
+        },
+        "returnAll": true
+      },
+      "id": "5019d55b-3e8f-4757-8c5f-5a7089c709d4",
+      "name": "Read FAQ Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        48,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "techstore_faq"
+        },
+        "clearStore": true
+      },
+      "id": "fa9abc97-1a6a-4f60-92a5-459d0003ddfc",
+      "name": "Store FAQ in Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        272,
+        -640
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4bd2d07e-1f39-4c42-bcb9-13be8d593bf8",
+      "name": "Gemini Embeddings (Load)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -416
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l2XtFfsLFAhVRTfR",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "=Question: {{ $json.Question }}\nAnswer: {{ $json.Answer }}\nCategory: {{ $json.Category }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "category",
+                "value": "={{ $json.Category }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1e80bfce-2c94-4b87-bdc8-23af7ebb546a",
+      "name": "FAQ Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        -416
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "6f11cbd5-405f-46d5-8f49-7c29fa9adb4a",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fa1d0fa8-c9e2-4d05-82a8-48180959f9cf"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the TechStore customer support helper.\nAlways call the search_faq tool before answering a customer question.\nAnswer only with information found in the FAQ results. Never invent prices, policies, or delivery details.\nPass the case to a human by calling the notify_support tool once when:\n- the FAQ does not contain the answer, or\n- the customer is upset, reports a problem with a specific order, asks for a refund exception, or explicitly asks for a person.\nAfter calling notify_support, politely tell the customer that a support team member will contact them soon.\nDo not call notify_support when the FAQ answers the question."
+        }
+      },
+      "id": "92198b5b-7539-460a-90b9-ae17d7569251",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "1555dfbb-9a3e-46cc-97b7-aa94a29fbad0",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        176
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l2XtFfsLFAhVRTfR",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "843d2e60-2d7a-4a15-8dd1-6dbd22e76778",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        176,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the TechStore company FAQ (questions and answers about orders, delivery, returns, refunds, warranty, payments and products). Always use this before answering a customer.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "techstore_faq"
+        }
+      },
+      "id": "9c28a8ec-392e-49c1-88cd-4d625e2473fa",
+      "name": "search_faq",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        224
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "07bcc31d-12bc-48ec-8dc8-555d750ad24d",
+      "name": "Gemini Embeddings (Search)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        384,
+        432
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "l2XtFfsLFAhVRTfR",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "buwaruthra@gmail.com",
+        "subject": "Customer Support – Human Assistance Required",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message', 'The exact customer question that the FAQ could not answer, plus a one-line note on why a human is needed') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d4e94d0a-7e8a-4dfb-92e0-d3d485c98b4d",
+      "name": "notify_support",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        208
+      ],
+      "webhookId": "297c4f82-5a65-4a95-bf3f-a9079fd54350",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rWLyyPMbTocL2kic",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Load FAQ into Vector Store": {
+      "main": [
+        [
+          {
+            "node": "Read FAQ Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read FAQ Table": {
+      "main": [
+        [
+          {
+            "node": "Store FAQ in Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings (Load)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store FAQ in Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store FAQ in Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_faq": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings (Search)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_faq",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "notify_support": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "45deef17-6005-4f95-b9ff-69ce413dd444",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e00c9e518e0c3f0fb2ba5cc6eb834ae1ddbef8bf9df31d0db59ca79a6093612b"
+  },
+  "nodeGroups": [],
+  "id": "YtvWMjwmzrYf3X7U",
+  "tags": []
+}
